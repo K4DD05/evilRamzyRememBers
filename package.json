@@ -1,8 +1,8 @@
 {
-  "name": "evilramzy",
-  "version": "1.0.0",
+  "name": "evilramzyremembers",
+  "version": "0.1.0",
   "private": true,
-  "description": "A chaotic, multilingual (Twi / Pidgin / English) WhatsApp group assistant and sworn rival of Steeze Smartbot",
+  "description": "A WhatsApp group archiver: records who said what and when (edits and deletions too), tamper-evident, searchable by person and date.",
   "type": "module",
   "engines": {
     "node": ">=20"
@@ -10,18 +10,15 @@
   "scripts": {
     "start": "node src/index.js",
     "dev": "node --watch src/index.js",
+    "import": "node src/import-cli.js",
+    "verify": "node src/verify-cli.js",
     "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "@whiskeysockets/baileys": "^7.0.1",
-    "docx": "^9.16.2",
+    "better-sqlite3": "^12.2.0",
     "dotenv": "^16.4.5",
-    "fontkit": "^3.0.0",
-    "jszip": "^3.10.2",
-    "pdf-lib": "^1.17.1",
-    "pdfkit": "^0.21.0",
     "pino": "^9.5.0",
-    "pptxgenjs": "^4.0.1",
     "qrcode-terminal": "^0.12.0"
   }
 }

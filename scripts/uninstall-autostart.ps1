@@ -3,5 +3,5 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\uninstall-autostart.ps1
 
 & (Join-Path $PSScriptRoot 'stop-bot.ps1')
-Unregister-ScheduledTask -TaskName 'evilRamzy' -Confirm:$false -ErrorAction SilentlyContinue
+Unregister-ScheduledTask -TaskName 'Remembers' -Confirm:$false -ErrorAction SilentlyContinue
 Write-Host 'autostart removed'
