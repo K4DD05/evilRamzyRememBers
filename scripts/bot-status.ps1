@@ -3,7 +3,7 @@
 #   powershell -ExecutionPolicy Bypass -File scripts\bot-status.ps1
 
 $root = Split-Path -Parent $PSScriptRoot
-$task = Get-ScheduledTask -TaskName 'evilRamzy' -ErrorAction SilentlyContinue
+$task = Get-ScheduledTask -TaskName 'Remembers' -ErrorAction SilentlyContinue
 if ($task) { Write-Host "autostart task: $($task.State)" } else { Write-Host 'autostart task: not installed' }
 
 $lockFile = Join-Path $root 'data\bot.lock'

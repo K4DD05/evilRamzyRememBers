@@ -1,8 +1,8 @@
-# Keeps evilRamzy running on this machine: starts the bot, and restarts it
+# Keeps Remembers running on this machine: starts the bot, and restarts it
 # whenever it exits (crash, no internet at startup, etc.).
 # Output goes to data\logs\bot.log (rotated at 20 MB).
 #
-# Normally started by the "evilRamzy" scheduled task (install-autostart.ps1),
+# Normally started by the "Remembers" scheduled task (install-autostart.ps1),
 # not by hand.
 
 $ErrorActionPreference = 'Continue'
@@ -10,7 +10,7 @@ $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 
 # Only one keeper loop per user session.
-$mutex = New-Object System.Threading.Mutex($false, 'Local\evilRamzy-keeper')
+$mutex = New-Object System.Threading.Mutex($false, 'Local\Remembers-keeper')
 if (-not $mutex.WaitOne(0)) { exit 0 }
 
 $logDir = Join-Path $root 'data\logs'
@@ -26,7 +26,7 @@ while ($true) {
     Move-Item -Force $log (Join-Path $logDir 'bot.old.log')
   }
 
-  Write-Log 'starting evilRamzy'
+  Write-Log 'starting Remembers'
   # cmd keeps node's UTF-8 output as-is (PowerShell 5.1 redirection would re-encode it).
   cmd /c "node src\index.js >> `"$log`" 2>&1"
   $code = $LASTEXITCODE

@@ -6,7 +6,7 @@
 $root = Split-Path -Parent $PSScriptRoot
 $runner = Join-Path $PSScriptRoot 'run-bot.ps1'
 $lockFile = Join-Path $root 'data\bot.lock'
-Stop-ScheduledTask -TaskName 'evilRamzy' -ErrorAction SilentlyContinue
+Stop-ScheduledTask -TaskName 'Remembers' -ErrorAction SilentlyContinue
 
 $stopped = 0
 # The keeper loop for THIS folder (its command line contains the full script path).
