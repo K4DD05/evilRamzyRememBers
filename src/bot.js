@@ -4,7 +4,7 @@
  */
 import { logger } from './logger.js';
 import { deleteFromUpdate, eventsFrom } from './capture.js';
-import { answer, chunk, parseCommandArgs, parseQuestion as parseQuestionWithGemini } from './query.js';
+import { answer, chunk, parseCommandArgs, parseQuestion as parseQuestionWithModel } from './query.js';
 import { dayKey, formatTs, minuteOfDay } from './timeutil.js';
 import {
   callsBotByName,
@@ -24,7 +24,7 @@ const STALE_REPLY_SEC = 120; // never answer a question older than this
  * `whatsapp` needs: send, botNumbers, connectedAt, isConnected.
  * `parseQuestion` can be swapped for a fake in tests.
  */
-export function createBot({ archive, whatsapp, config, parseQuestion = parseQuestionWithGemini, now = () => Math.floor(Date.now() / 1000) }) {
+export function createBot({ archive, whatsapp, config, parseQuestion = parseQuestionWithModel, now = () => Math.floor(Date.now() / 1000) }) {
   const nowSec = now;
 
   // --- Recording -----------------------------------------------------------------
@@ -180,8 +180,8 @@ export function createBot({ archive, whatsapp, config, parseQuestion = parseQues
     if (!addressesBot(msg, text)) return undefined;
     if (!canQuery) return undefined;
     if (!allowed(ids[0] ?? 'unknown')) return reply(chatJid, 'slow down, too many questions. try again in a few minutes.', msg);
-    if (!config.gemini.apiKey) {
-      return reply(chatJid, `i can't read plain questions without a Gemini key. use ${prefix}history or ${prefix}search (${prefix}help shows how).`, msg);
+    if (!config.llm.apiKey) {
+      return reply(chatJid, `i can't read plain questions without an xAI key. use ${prefix}history or ${prefix}search (${prefix}help shows how).`, msg);
     }
 
     // Swap "@2332..." for the person's name so the model sees who is meant.

@@ -13,7 +13,8 @@
     "import": "node src/import-cli.js",
     "verify": "node src/verify-cli.js",
     "test": "node --test test/*.test.js",
-    "history": "node src/history-cli.js"
+    "history": "node src/history-cli.js",
+    "check-llm": "node src/check-llm-cli.js"
   },
   "dependencies": {
     "@whiskeysockets/baileys": "^7.0.1",

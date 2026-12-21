@@ -24,7 +24,7 @@ function setup({ now = T0 + 3600, access = 'admins', parse, rateLimit = 10, chec
   };
   const config = {
     adminNumbers: ['233200000077'], queryAccess: access, commandPrefix: '!', botAliases: ['remembers'],
-    tzOffsetMinutes: 0, checkpointTime, announceOnJoin: true, gemini: { apiKey: 'x' },
+    tzOffsetMinutes: 0, checkpointTime, announceOnJoin: true, llm: { apiKey: 'x' },
     queryRateLimit: rateLimit, queryRateWindowMs: 600_000, maxResultLines: 60,
   };
   const bot = createBot({ archive, whatsapp, config, parseQuestion: parse, now: () => clock });

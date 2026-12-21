@@ -77,13 +77,15 @@ export const config = {
   loginMethod: str('LOGIN_METHOD', 'qr').toLowerCase() === 'pairing' ? 'pairing' : 'qr',
   botNumber: normalizeNumber(str('BOT_NUMBER')),
 
-  // Gemini is used only to turn a typed question into a search filter. It never
-  // sees the archive. Without a key the ! commands still work.
-  gemini: {
-    apiKey: str('GEMINI_API_KEY'),
-    model: str('GEMINI_MODEL', 'gemini-3.5-flash-lite'),
-    fallbackModel: str('GEMINI_FALLBACK_MODEL', 'gemini-3.5-flash'),
-    timeoutMs: int('GEMINI_TIMEOUT_MS', 20_000),
+  // xAI (Grok) is used only to turn a typed question into a search filter. It
+  // never sees the archive. Without a key the ! commands still work.
+  llm: {
+    apiKey: str('XAI_API_KEY'),
+    // Empty: try api.x.ai, then api.grok.com.
+    baseUrls: str('XAI_BASE_URL') ? [str('XAI_BASE_URL').replace(/\/+$/, '')] : ['https://api.x.ai/v1', 'https://api.grok.com/v1'],
+    // Empty: pick one your key can use (run `npm run check-llm` to see which).
+    model: str('XAI_MODEL'),
+    timeoutMs: int('LLM_TIMEOUT_MS', 30_000),
   },
 
   queryRateLimit: int('QUERY_RATE_LIMIT', 10), // questions per person per window
@@ -100,7 +102,8 @@ export function redacted() {
     aliases: config.botAliases,
     adminCount: config.adminNumbers.length,
     queryAccess: config.queryAccess,
-    geminiConfigured: Boolean(config.gemini.apiKey),
+    xaiConfigured: Boolean(config.llm.apiKey),
+    xaiModel: config.llm.model || '(auto)',
     prefix: config.commandPrefix,
     tzOffsetMinutes: config.tzOffsetMinutes,
     checkpointTime: config.checkpointTime,
@@ -113,7 +116,7 @@ export function configProblems() {
   if (!config.adminNumbers.length) {
     problems.push('ADMIN_NUMBERS is empty - nobody can query the archive (QUERY_ACCESS=admins). Send !id in a group to find your IDs.');
   }
-  if (!config.gemini.apiKey) problems.push('GEMINI_API_KEY is not set - questions in plain words are off; the ! commands still work.');
+  if (!config.llm.apiKey) problems.push('XAI_API_KEY is not set - questions in plain words are off; the ! commands still work.');
   if (config.loginMethod === 'pairing' && !config.botNumber) {
     problems.push('LOGIN_METHOD=pairing needs BOT_NUMBER - falling back to QR.');
   }

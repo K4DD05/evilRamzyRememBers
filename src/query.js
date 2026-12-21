@@ -3,45 +3,48 @@
  *
  * Two ways in, one lookup behind both:
  *   - `!history <who> [date]` / `!search <words> [date]`: parsed by plain code.
- *   - "@bot what did Kofi say yesterday about the exam": Gemini turns the
+ *   - "@bot what did Kofi say yesterday about the exam": the model turns the
  *     sentence into a filter (see FILTER_SCHEMA), then the same lookup runs.
  *
- * Gemini only ever sees the question text and today's date. It never writes
+ * The model only ever sees the question text and today's date. It never writes
  * SQL and never sees any archived message, so a message in the archive cannot
  * steer it.
  */
-import { askJson } from './gemini.js';
+import { askJson } from './llm.js';
 import { dayKey, formatClock, formatTs, isDateString, isTimeString, rangeFor, toEpoch } from './timeutil.js';
 import { truncate } from './util.js';
 
+// Plain JSON Schema. Text fields use "" for "not given" (never null), which is
+// the form every OpenAI-compatible API handles reliably.
 const FILTER_SCHEMA = {
-  type: 'OBJECT',
+  type: 'object',
   properties: {
-    is_history_question: { type: 'BOOLEAN' },
-    person: { type: 'STRING', nullable: true },
-    keyword: { type: 'STRING', nullable: true },
-    date_from: { type: 'STRING', nullable: true },
-    date_to: { type: 'STRING', nullable: true },
-    time_from: { type: 'STRING', nullable: true },
-    time_to: { type: 'STRING', nullable: true },
+    is_history_question: { type: 'boolean' },
+    person: { type: 'string' },
+    keyword: { type: 'string' },
+    date_from: { type: 'string' },
+    date_to: { type: 'string' },
+    time_from: { type: 'string' },
+    time_to: { type: 'string' },
   },
-  required: ['is_history_question'],
+  required: ['is_history_question', 'person', 'keyword', 'date_from', 'date_to', 'time_from', 'time_to'],
+  additionalProperties: false,
 };
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
-/** Sentence -> filter, or null if Gemini is unavailable. Values are validated, never trusted. */
+/** Sentence -> filter, or null if the model is unavailable. Values are validated, never trusted. */
 export async function parseQuestion(question, { nowSec, offsetMin }) {
   const today = dayKey(nowSec, offsetMin);
   const weekday = WEEKDAYS[new Date(toEpoch(today, '12:00', offsetMin) * 1000).getUTCDay()];
   const prompt = [
     `Today is ${today} (${weekday}). Dates are in the group's own timezone.`,
     'Someone asked a bot that keeps a log of a WhatsApp group chat the question below.',
-    'Turn it into a search filter. Return JSON only.',
+    'Turn it into a search filter. Return JSON only, with every field present; use "" for any field that does not apply.',
     '- is_history_question: false unless they are asking what was said, by whom or when in the chat log.',
-    '- person: the name or phone number of the one person asked about, exactly as written, without "@". null if no single person (e.g. "everyone", "anyone").',
-    '- keyword: words that must appear in the messages (the topic). null if they only gave a person and/or a date.',
-    '- date_from / date_to: YYYY-MM-DD. Resolve "yesterday", "last Friday", "on the 12th" and "in March" to real dates (use the most recent matching date that is not in the future). A single day: both the same. null if no date was given.',
+    '- person: the name or phone number of the one person asked about, exactly as written, without "@". "" if no single person (e.g. "everyone", "anyone").',
+    '- keyword: words that must appear in the messages (the topic). "" if they only gave a person and/or a date.',
+    '- date_from / date_to: YYYY-MM-DD. Resolve "yesterday", "last Friday", "on the 12th" and "in March" to real dates (use the most recent matching date that is not in the future). A single day: both the same. "" if no date was given.',
     '- time_from / time_to: HH:MM, 24-hour, only if a time of day was given.',
     '',
     `Question: ${JSON.stringify(String(question).slice(0, 500))}`,
