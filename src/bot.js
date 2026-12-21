@@ -181,7 +181,7 @@ export function createBot({ archive, whatsapp, config, parseQuestion = parseQues
     if (!canQuery) return undefined;
     if (!allowed(ids[0] ?? 'unknown')) return reply(chatJid, 'slow down, too many questions. try again in a few minutes.', msg);
     if (!config.llm.apiKey) {
-      return reply(chatJid, `i can't read plain questions without an xAI key. use ${prefix}history or ${prefix}search (${prefix}help shows how).`, msg);
+      return reply(chatJid, `i can't read plain questions without an AI key (GEMINI_API_KEY or XAI_API_KEY). use ${prefix}history or ${prefix}search (${prefix}help shows how).`, msg);
     }
 
     // Swap "@2332..." for the person's name so the model sees who is meant.

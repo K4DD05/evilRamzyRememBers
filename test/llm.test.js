@@ -22,10 +22,10 @@ function fakeApi(behave) {
   return new Promise((resolve) => server.listen(0, '127.0.0.1', () => resolve({ server, seen, url: `http://127.0.0.1:${server.address().port}/v1` })));
 }
 
-async function withApi(behave, run, { model = '' } = {}) {
+async function withApi(behave, run, { model = '', provider = 'xai' } = {}) {
   const api = await fakeApi(behave);
   const saved = { ...config.llm };
-  Object.assign(config.llm, { apiKey: 'xai-test-key', baseUrls: [api.url], model, timeoutMs: 5000 });
+  Object.assign(config.llm, { provider, apiKey: 'xai-test-key', baseUrls: [api.url], model, timeoutMs: 5000 });
   resetLlm();
   try {
     await run(api);
@@ -121,7 +121,7 @@ test('nothing is sent without a key', async () => {
 test('an unreachable first address falls through to the next', async () => {
   const api = await fakeApi(() => answerWith(FILTER));
   const saved = { ...config.llm };
-  Object.assign(config.llm, { apiKey: 'k', baseUrls: ['http://127.0.0.1:1/v1', api.url], model: 'm', timeoutMs: 3000 });
+  Object.assign(config.llm, { provider: 'xai', apiKey: 'k', baseUrls: ['http://127.0.0.1:1/v1', api.url], model: 'm', timeoutMs: 3000 });
   resetLlm();
   try {
     assert.deepEqual(await askJson('q', { type: 'object' }), FILTER);
@@ -142,4 +142,84 @@ test('only the question and the date go to xAI, and the answer is validated', as
     assert.match(prompt, /what did kofi say yesterday/);
     assert.match(prompt, /Today is 2026-12-/);
   }, { model: 'm' });
+});
+
+// ---------------------------------------------------------------- Gemini
+
+const gModels = {
+  models: [
+    { name: 'models/gemini-2.5-flash', supportedGenerationMethods: ['generateContent', 'countTokens'] },
+    { name: 'models/gemini-2.5-flash-lite', supportedGenerationMethods: ['generateContent'] },
+    { name: 'models/gemini-3-flash-preview', supportedGenerationMethods: ['generateContent'] },
+    { name: 'models/gemini-2.5-pro', supportedGenerationMethods: ['generateContent'] },
+    { name: 'models/gemini-2.5-flash-image', supportedGenerationMethods: ['generateContent'] },
+    { name: 'models/gemini-2.5-flash-preview-tts', supportedGenerationMethods: ['generateContent'] },
+    { name: 'models/gemini-embedding-001', supportedGenerationMethods: ['embedContent'] },
+  ],
+};
+const gAnswer = (obj) => ({ json: { candidates: [{ content: { parts: [{ text: typeof obj === 'string' ? obj : JSON.stringify(obj) }] } }] } });
+const gemini = (behave, run, model = '') => withApi(behave, run, { provider: 'gemini', model });
+
+test('Gemini: the picker takes a stable flash model, not a preview, image, voice or pro one', () => {
+  const ids = gModels.models.map((m) => m.name.replace('models/', ''));
+  assert.equal(pickModel(ids, 'gemini'), 'gemini-2.5-flash');
+  assert.equal(pickModel(['gemini-2.5-flash-lite', 'gemini-3-flash-preview'], 'gemini'), 'gemini-2.5-flash-lite');
+  assert.equal(pickModel(['grok-4.7'], 'gemini'), null);
+});
+
+test('Gemini: lists models, picks one, sends the key in the header and the schema in the config', async () => {
+  await gemini((req) => (req.method === 'GET' ? { json: gModels } : gAnswer(FILTER)), async (api) => {
+    assert.deepEqual(await askJson('question', { type: 'object' }), FILTER);
+    const list = api.seen.find((r) => r.method === 'GET');
+    assert.match(list.url, /\/models\?pageSize=/);
+    const gen = api.seen.find((r) => r.method === 'POST');
+    assert.equal(gen.url, '/v1/models/gemini-2.5-flash:generateContent');
+    assert.equal(gen.body.contents[0].parts[0].text, 'question');
+    assert.equal(gen.body.generationConfig.responseMimeType, 'application/json');
+    assert.deepEqual(gen.body.generationConfig.responseJsonSchema, { type: 'object' });
+  });
+});
+
+test('Gemini: GEMINI_MODEL is used as given, with no model listing', async () => {
+  await gemini((req) => gAnswer(FILTER), async (api) => {
+    await askJson('q', { type: 'object' });
+    assert.ok(api.seen.every((r) => r.method === 'POST'));
+    assert.equal(api.seen[0].url, '/v1/models/gemini-x:generateContent');
+  }, 'gemini-x');
+});
+
+test('Gemini: falls back to plainer requests when the schema is refused', async () => {
+  await gemini((req, body) => {
+    if (body?.generationConfig?.responseJsonSchema) return { status: 400, json: { error: { message: 'Unknown name "responseJsonSchema"' } } };
+    return gAnswer('Here you go:\n```json\n' + JSON.stringify(FILTER) + '\n```');
+  }, async () => {
+    assert.deepEqual(await askJson('q', { type: 'object' }), FILTER);
+  }, 'm');
+});
+
+test('Gemini: a bad key (400 "API key not valid") returns null at once', async () => {
+  await gemini((req, body, seen) => ({ status: 400, json: { error: { message: 'API key not valid. Please pass a valid API key.' } } }), async (api) => {
+    assert.equal(await askJson('q', { type: 'object' }), null);
+    assert.equal(api.seen.length, 1); // did not keep retrying
+  }, 'm');
+});
+
+test('Gemini: a rate limit (429) or blocked key (403) returns null', async () => {
+  for (const status of [429, 403]) {
+    await gemini(() => ({ status, json: { error: { message: 'nope' } } }), async () => {
+      assert.equal(await askJson('q', { type: 'object' }), null);
+    }, 'm');
+  }
+});
+
+test('Gemini: an unknown model (404) returns null', async () => {
+  await gemini(() => ({ status: 404, json: { error: { message: 'models/x is not found for API version v1beta' } } }), async () => {
+    assert.equal(await askJson('q', { type: 'object' }), null);
+  }, 'x');
+});
+
+test('Gemini: a blocked answer with no text returns null', async () => {
+  await gemini(() => ({ json: { candidates: [{ finishReason: 'SAFETY' }] } }), async () => {
+    assert.equal(await askJson('q', { type: 'object' }), null);
+  }, 'm');
 });

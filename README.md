@@ -40,7 +40,7 @@ Be honest about what this is: it settles "who said what" inside a group, and it 
 |---|---|
 | `!history <name or @person> [date]` | What someone said. Date is `2026-12-12`, `today`, `yesterday`, or a range `2026-12-01 to 2026-12-12`. No date shows their latest messages. |
 | `!search <words> [date]` | Every message containing those words (original or edited). |
-| `@bot what did Kofi say on friday about the exam?` | Same thing in plain words. Needs `XAI_API_KEY`. |
+| `@bot what did Kofi say on friday about the exam?` | Same thing in plain words. Needs `GEMINI_API_KEY` (or `XAI_API_KEY`). |
 | `!status` | What the archive holds for this group, and whether the chain is intact. |
 | `!verify` | (admin) Re-check every hash in every group. |
 | `!notice` | (admin) Repost the recording notice. |
@@ -60,14 +60,14 @@ Kofi, 2026-12-12: 1 message
 Notes:
 - **People are matched by every name they have used** (and by phone number or @mention), so renaming doesn't hide anyone. An @mention is the most reliable way.
 - **A question only ever searches the group it is asked in.**
-- **Plain-word questions:** xAI's Grok only turns the sentence into a filter (person, words, dates); only your question and today's date are sent. It never writes SQL and never sees any archived message. The filter is validated, then a fixed query runs. Run `npm run check-llm` to test your key and see which model is used.
+- **Plain-word questions:** Google's Gemini (or xAI's Grok, your choice) only turns the sentence into a filter (person, words, dates); only your question and today's date are sent. It never writes SQL and never sees any archived message. The filter is validated, then a fixed query runs. Run `npm run check-llm` to test your key and see which model is used.
 - **Who can ask:** by default only `ADMIN_NUMBERS`. Set `QUERY_ACCESS=members` to open it to everyone in the group.
 
 ## Getting it running
 
 Everything below is typed into a **terminal on your computer**, not into WhatsApp. WhatsApp is only involved when you scan a QR code with a phone.
 
-**You need:** [Node.js 22 LTS](https://nodejs.org) (`node -v` should say v20 or newer), a **spare phone number with WhatsApp** (WhatsApp Business is fine) on a phone you can hold, and optionally an xAI API key from the xAI console for plain-words questions.
+**You need:** [Node.js 22 LTS](https://nodejs.org) (`node -v` should say v20 or newer), a **spare phone number with WhatsApp** (WhatsApp Business is fine) on a phone you can hold, and optionally a free Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey) (or an xAI key) for plain-words questions.
 
 1. **Get the code.**
    ```
@@ -77,7 +77,7 @@ Everything below is typed into a **terminal on your computer**, not into WhatsAp
    npm install
    ```
    (Skip `git checkout` once the branch is merged into `main`. If `npm install` fails on `better-sqlite3` on Linux: `sudo apt install build-essential python3`.)
-2. **Configure.** `cp .env.example .env` (Windows: `copy`), open `.env` in a text editor (Linux: `nano .env`) and paste your `XAI_API_KEY` if you have one. Leave `ADMIN_NUMBERS` empty for now. Then run `npm run check-llm`: it tests the key, shows which model will be used, and tries a sample question.
+2. **Configure.** `cp .env.example .env` (Windows: `copy`), open `.env` in a text editor (Linux: `nano .env`) and paste your `GEMINI_API_KEY` if you have one (or `XAI_API_KEY`; if both are set Gemini is used unless you write `LLM_PROVIDER=xai`). Leave `ADMIN_NUMBERS` empty for now. Then run `npm run check-llm`: it tests the key, shows which model will be used, and tries a sample question.
 3. **Start it and link the spare number.** `npm start` prints a QR code. On the **spare** phone: WhatsApp → Settings → **Linked devices** → **Link a device** → scan the QR. Wait for `whatsapp connected` in the terminal.
 4. **Add the spare number to your group** like any contact. The bot posts a notice saying the group is archived. From now on everything is recorded.
 5. **Make yourself an admin.** In the group send `!id`. The bot replies with your IDs; WhatsApp may show you under two (a number and a longer one), so copy both into `.env`, comma separated: `ADMIN_NUMBERS=233200000077,5544332211`. Press Ctrl+C in the terminal and run `npm start` again.
@@ -89,7 +89,7 @@ Everything below is typed into a **terminal on your computer**, not into WhatsAp
 
 The spare phone must open WhatsApp at least once every ~14 days or WhatsApp unlinks the bot. Docker also works: `docker build -t remembers . && docker run -it --env-file .env -v remembers_data:/data remembers`. `npm test` runs the tests (no network needed).
 
-**About the xAI key:** the API is billed by use and xAI's free credits and limits change, so check your account in the xAI console. This bot makes one small request per question (people are limited to 10 questions per 10 minutes by default), so it uses very little. If your credits run out, plain-words questions stop working but `!history`, `!search` and all recording carry on. If your free credits require sharing API requests with xAI, only the typed question text is shared, never archived messages.
+**About the AI key:** this bot makes one small request per question (people are limited to 10 questions per 10 minutes by default), so it uses very little. Gemini's free tier has per-minute and per-day request limits that Google changes from time to time; when one is hit, plain-words questions stop for a while but `!history`, `!search` and all recording carry on. Free-tier terms for either provider may let them use your requests to improve their products, so know that what you type in a question is shared, but never archived messages.
 
 ## Importing history from before the bot joined
 

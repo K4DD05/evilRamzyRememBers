@@ -50,6 +50,30 @@ function clock(name, fallback) {
 const dataDir = path.resolve(str('DATA_DIR', './data'));
 const botName = str('BOT_NAME', 'Remembers');
 
+function llmSettings() {
+  const gemini = str('GEMINI_API_KEY');
+  const xai = str('XAI_API_KEY');
+  const want = str('LLM_PROVIDER').toLowerCase();
+  const provider = want === 'gemini' || want === 'xai' ? want : gemini ? 'gemini' : xai ? 'xai' : 'gemini';
+  const trim = (u) => u.replace(/\/+$/, '');
+  if (provider === 'gemini') {
+    return {
+      provider,
+      apiKey: gemini,
+      baseUrls: [trim(str('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta'))],
+      model: str('GEMINI_MODEL'), // empty: pick one your key can use (npm run check-llm shows which)
+      timeoutMs: int('LLM_TIMEOUT_MS', 30_000),
+    };
+  }
+  return {
+    provider,
+    apiKey: xai,
+    baseUrls: str('XAI_BASE_URL') ? [trim(str('XAI_BASE_URL'))] : ['https://api.x.ai/v1', 'https://api.grok.com/v1'],
+    model: str('XAI_MODEL'),
+    timeoutMs: int('LLM_TIMEOUT_MS', 30_000),
+  };
+}
+
 export const config = {
   dataDir,
   authDir: path.join(dataDir, 'baileys_auth'),
@@ -77,16 +101,11 @@ export const config = {
   loginMethod: str('LOGIN_METHOD', 'qr').toLowerCase() === 'pairing' ? 'pairing' : 'qr',
   botNumber: normalizeNumber(str('BOT_NUMBER')),
 
-  // xAI (Grok) is used only to turn a typed question into a search filter. It
-  // never sees the archive. Without a key the ! commands still work.
-  llm: {
-    apiKey: str('XAI_API_KEY'),
-    // Empty: try api.x.ai, then api.grok.com.
-    baseUrls: str('XAI_BASE_URL') ? [str('XAI_BASE_URL').replace(/\/+$/, '')] : ['https://api.x.ai/v1', 'https://api.grok.com/v1'],
-    // Empty: pick one your key can use (run `npm run check-llm` to see which).
-    model: str('XAI_MODEL'),
-    timeoutMs: int('LLM_TIMEOUT_MS', 30_000),
-  },
+  // An AI model (Google Gemini or xAI Grok) is used only to turn a typed
+  // question into a search filter. It never sees the archive. Without a key the
+  // ! commands still work. LLM_PROVIDER=gemini|xai picks one; if empty, Gemini
+  // is used when GEMINI_API_KEY is set, otherwise xAI.
+  llm: llmSettings(),
 
   queryRateLimit: int('QUERY_RATE_LIMIT', 10), // questions per person per window
   queryRateWindowMs: int('QUERY_RATE_WINDOW_MIN', 10) * 60_000,
@@ -102,8 +121,9 @@ export function redacted() {
     aliases: config.botAliases,
     adminCount: config.adminNumbers.length,
     queryAccess: config.queryAccess,
-    xaiConfigured: Boolean(config.llm.apiKey),
-    xaiModel: config.llm.model || '(auto)',
+    llmProvider: config.llm.provider,
+    llmConfigured: Boolean(config.llm.apiKey),
+    llmModel: config.llm.model || '(auto)',
     prefix: config.commandPrefix,
     tzOffsetMinutes: config.tzOffsetMinutes,
     checkpointTime: config.checkpointTime,
@@ -116,7 +136,7 @@ export function configProblems() {
   if (!config.adminNumbers.length) {
     problems.push('ADMIN_NUMBERS is empty - nobody can query the archive (QUERY_ACCESS=admins). Send !id in a group to find your IDs.');
   }
-  if (!config.llm.apiKey) problems.push('XAI_API_KEY is not set - questions in plain words are off; the ! commands still work.');
+  if (!config.llm.apiKey) problems.push('No GEMINI_API_KEY or XAI_API_KEY is set - questions in plain words are off; the ! commands still work.');
   if (config.loginMethod === 'pairing' && !config.botNumber) {
     problems.push('LOGIN_METHOD=pairing needs BOT_NUMBER - falling back to QR.');
   }
