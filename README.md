@@ -13,7 +13,7 @@ It started as a fork of the evilRamzy chatbot. All of the chatbot, personality, 
 | WhatsApp's own timestamp | Reactions |
 | Every edit, as a new row next to the original | |
 | "Delete for everyone": the original text is kept and marked deleted | |
-| Messages that arrived while the bot was offline (labelled `sync`, not `live`) | Anything sent before the bot joined (see *Importing history*) |
+| Messages that arrived while the bot was offline (labelled `sync`, not `live`) | Anything sent before the bot joined, unless you import it (see *Importing history*) |
 
 When the bot is added to a group it posts a notice saying all of this. Don't turn that off for groups that haven't agreed to it.
 
@@ -63,18 +63,29 @@ Notes:
 - **Plain-word questions:** Gemini only turns the sentence into a filter (person, words, dates). It never writes SQL and never sees any archived message. The filter is validated, then a fixed query runs.
 - **Who can ask:** by default only `ADMIN_NUMBERS`. Set `QUERY_ACCESS=members` to open it to everyone in the group.
 
-## Setup
+## Getting it running (Windows, step by step)
 
-1. Use a **spare WhatsApp number**. Baileys is unofficial, so the number can be banned.
-2. `cp .env.example .env`. Set `ADMIN_NUMBERS` (see below) and, optionally, `GEMINI_API_KEY`.
-3. `npm install && npm start`, scan the QR from the bot phone (Linked devices), add the bot to your group.
-4. In the group send `!id`. Put every ID it shows for you into `ADMIN_NUMBERS`, then restart. (WhatsApp often shows people under an internal ID instead of their number, so add both.)
+Everything below is typed into **PowerShell on your computer**, not into WhatsApp. WhatsApp is only involved when you scan a QR code with a phone.
 
-Docker: `docker build -t remembers . && docker run -it --env-file .env -v remembers_data:/data remembers`
+**You need:** [Node.js 22 LTS](https://nodejs.org) (installs `node` and `npm`), a **spare phone number with WhatsApp** (WhatsApp Business is fine) on a phone you can hold, and optionally a free Gemini key from https://aistudio.google.com/apikey for plain-words questions.
 
-`npm test` runs the tests (no network needed).
+1. **Get the code.**
+   ```
+   git clone https://github.com/K4DD05/evilRamzyRememBers.git
+   cd evilRamzyRememBers
+   git checkout archiver-mvp
+   npm install
+   ```
+   (Skip `git checkout` once the branch is merged into `main`.)
+2. **Configure.** `copy .env.example .env`, open `.env` in Notepad, paste your `GEMINI_API_KEY` if you have one. Leave `ADMIN_NUMBERS` empty for now.
+3. **Start it and link the spare number.** `npm start` prints a QR code. On the **spare** phone: WhatsApp → Settings → **Linked devices** → **Link a device** → scan the QR. Wait for `whatsapp connected` in the terminal.
+4. **Add the spare number to your group** like any contact. The bot posts a notice saying the group is archived. From now on everything is recorded.
+5. **Make yourself an admin.** In the group send `!id`. The bot replies with your IDs; WhatsApp may show you under two (a number and a longer one), so copy both into `.env`, comma separated: `ADMIN_NUMBERS=233200000077,5544332211`. Press Ctrl+C in the terminal and run `npm start` again.
+6. **Check it works.** Send a message in the group, then `!history <your name> today`. You should get your message back.
+7. **Keep it running.** The bot only records while the computer is on, awake and online. On Windows, run `powershell -ExecutionPolicy Bypass -File scripts\install-autostart.ps1` to start it automatically at login, and in Power Options set sleep to *Never* while plugged in and "closing the lid" to *Do nothing*. Messages sent while it was off are caught up when it reconnects (marked `sync`) as long as WhatsApp still has them for it.
+8. **Back up `data\`** regularly (and keep it private: it holds the archive and the bot's WhatsApp login).
 
-On Windows, `scripts/install-autostart.ps1` keeps it running in the background and restarts it if it crashes; `bot-status.ps1`, `stop-bot.ps1` and `uninstall-autostart.ps1` manage it.
+The spare phone must open WhatsApp at least once every ~14 days or WhatsApp unlinks the bot. Docker also works: `docker build -t remembers . && docker run -it --env-file .env -v remembers_data:/data remembers`. `npm test` runs the tests (no network needed). `scripts\bot-status.ps1`, `stop-bot.ps1` and `uninstall-autostart.ps1` manage the background copy.
 
 ## Importing history from before the bot joined
 
@@ -88,6 +99,28 @@ npm run import -- chat.txt --chat 120363000000000000@g.us
 (`--chat` is the group ID from `!id`. Add `--order mdy` if the dates are month-first and it guesses wrong.)
 
 Imported rows are marked `[imported]`: an export is a text file anyone could have edited, so it is weaker evidence than something the bot saw live. Exports carry the names saved on the exporter's phone rather than WhatsApp IDs, so imported people match by name only. Re-running an import adds nothing, and messages from after the bot started recording are skipped to avoid doubles.
+
+## Importing history straight from your own WhatsApp (one-time)
+
+If the export is too short, this asks your own WhatsApp account for the group's history and copies it into the archive. It is a separate, read-only tool; the bot keeps running on the spare number and never touches your personal account.
+
+```
+npm run history -- --list
+npm run history -- --name "Part of the group name" --dry-run
+npm run history -- --name "Part of the group name"
+```
+
+1. `--list` links to your account (type `YES` when asked), prints your groups with their IDs, then unlinks.
+2. `--dry-run` shows how many messages it would import without writing anything.
+3. The real run does the import. Each time, scan the QR with **your own phone**: WhatsApp → Settings → **Linked devices** → **Link a device**. (Can't scan? Add `--phone 233XXXXXXXXX` and use "Link with phone number instead" for a code.) Keep the phone **unlocked, online and WhatsApp open** until it finishes; the first sync takes a few minutes.
+4. It keeps **only the chosen group**; messages from every other chat are counted and dropped, never stored. It also asks your phone for older messages in 50-message steps (turn off with `--no-paging`).
+5. At the end it **unlinks itself and deletes its login folder** (`data\history_auth`). Check WhatsApp → Linked devices; if it is still listed, remove it by hand. Ctrl+C also stops, saves what it has, and unlinks.
+
+What to expect, honestly:
+- **How far back it goes is WhatsApp's decision.** Often a few months; the older-messages requests may reach further, or may return nothing. It is a best effort and I could not test it against a real account, so try `--dry-run` first and see what you get.
+- Messages you sent are included and attributed to you. Rows are labelled `history` in the database.
+- Messages the bot already recorded live are not stored twice. Don't also import a text export for the same period, or you will get doubles.
+- **Risk:** Baileys is unofficial, and linking a personal number to it can, rarely, get that number restricted. Keep the link short and don't repeat it needlessly. The tool has no send, reply or read-receipt code, and a test enforces that.
 
 ## Privacy and responsibility
 

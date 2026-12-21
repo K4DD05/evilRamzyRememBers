@@ -71,7 +71,8 @@ export function eventsFrom(msg, upsertType = 'notify') {
   if (!sender.id) return [];
   const ts = toSeconds(msg.messageTimestamp);
   if (!ts) return [];
-  const source = upsertType === 'notify' ? 'live' : 'sync';
+  // live: delivered as it happened; sync: caught up after being offline; history: copied from a phone's history.
+  const source = upsertType === 'notify' ? 'live' : upsertType === 'history' ? 'history' : 'sync';
   const base = { chatJid, senderId: sender.id, senderAlt: sender.alt, senderName: sender.name, ts, source };
 
   const proto = msg.message.protocolMessage ?? msg.message.editedMessage?.message?.protocolMessage;

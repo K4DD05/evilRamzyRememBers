@@ -12,7 +12,8 @@
     "dev": "node --watch src/index.js",
     "import": "node src/import-cli.js",
     "verify": "node src/verify-cli.js",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "history": "node src/history-cli.js"
   },
   "dependencies": {
     "@whiskeysockets/baileys": "^7.0.1",
